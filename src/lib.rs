@@ -2,9 +2,10 @@
 //! for signing and verifying firmware updates.
 //!
 //! - [`mlkem`]: ML-KEM (FIPS 203): ML-KEM-512/768/1024, checked against NIST ACVP vectors.
-//! - ML-DSA (FIPS 204): planned, see docs/ROADMAP.md.
+//! - [`mldsa`]: ML-DSA (FIPS 204): ML-DSA-44/65/87, checked against NIST ACVP vectors.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 mod ct;
+pub mod mldsa;
 pub mod mlkem;
