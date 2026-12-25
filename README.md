@@ -14,8 +14,9 @@ Everything is implemented from the spec text, checked against NIST's official AC
 | --- | --- |
 | ML-KEM arithmetic: Z_q, NTT/NTT⁻¹, MultiplyNTTs, Compress/Decompress, ByteEncode/Decode, SampleNTT, SamplePolyCBD | ✅ done, 16 tests |
 | ML-KEM K-PKE + KEM (512/768/1024): keygen, encaps, decaps with implicit rejection, §7.2/§7.3 input checks | ✅ done: all 240 NIST ACVP cases pass (150 vendored, full set opt-in) |
-| ML-DSA (44/65/87) against ACVP keyGen/sigGen/sigVer vectors | next |
-| Constant-time checks (dudect-style timing tests on decapsulation and signing) | planned |
+| ML-DSA (44/65/87): keygen, pure and internal signing (hedged + deterministic, external μ), verify | ✅ done: all 480 non-prehash NIST ACVP cases pass (96 vendored, full set opt-in) |
+| HashML-DSA (pre-hash signing) | not started |
+| Constant-time checks (dudect-style timing tests on decapsulation and signing) | next |
 | Firmware signing CLI with a signed manifest and rollback protection | planned |
 
 ## Use
@@ -28,6 +29,14 @@ let (key, ciphertext) = ek.encapsulate()?;   // sender: send `ciphertext`
 assert_eq!(dk.decapsulate(&ciphertext)?, key);
 ```
 
+```rust
+use latch::mldsa::{keygen, ML_DSA_65};
+
+let (vk, sk) = keygen(ML_DSA_65)?;
+let sig = sk.sign(b"firmware image bytes", b"latch-fw")?;   // context string ≤ 255 bytes
+assert!(vk.verify(b"firmware image bytes", b"latch-fw", &sig));
+```
+
 ## Build and test
 
 ```bash
@@ -36,7 +45,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 
 # optional: every case in NIST's full ACVP files (download them first)
-LATCH_ACVP_DIR=/path/to/ACVP-Server/gen-val/json-files cargo test -- --ignored full_acvp
+LATCH_ACVP_DIR=/path/to/ACVP-Server/gen-val/json-files cargo test --release -- --ignored full_acvp
 ```
 
 Test vector provenance is in [tests/vectors/README.md](tests/vectors/README.md).
