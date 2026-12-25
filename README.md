@@ -13,10 +13,20 @@ Everything is implemented from the spec text, checked against NIST's official AC
 | Part | State |
 | --- | --- |
 | ML-KEM arithmetic: Z_q, NTT/NTT⁻¹, MultiplyNTTs, Compress/Decompress, ByteEncode/Decode, SampleNTT, SamplePolyCBD | ✅ done, 16 tests |
-| ML-KEM K-PKE + KEM (512/768/1024) against ACVP keyGen/encap/decap vectors | next |
-| ML-DSA (44/65/87) against ACVP keyGen/sigGen/sigVer vectors | planned |
+| ML-KEM K-PKE + KEM (512/768/1024): keygen, encaps, decaps with implicit rejection, §7.2/§7.3 input checks | ✅ done: all 240 NIST ACVP cases pass (150 vendored, full set opt-in) |
+| ML-DSA (44/65/87) against ACVP keyGen/sigGen/sigVer vectors | next |
 | Constant-time checks (dudect-style timing tests on decapsulation and signing) | planned |
 | Firmware signing CLI with a signed manifest and rollback protection | planned |
+
+## Use
+
+```rust
+use latch::mlkem::{keygen, ML_KEM_768};
+
+let (ek, dk) = keygen(ML_KEM_768)?;          // receiver
+let (key, ciphertext) = ek.encapsulate()?;   // sender: send `ciphertext`
+assert_eq!(dk.decapsulate(&ciphertext)?, key);
+```
 
 ## Build and test
 
@@ -24,6 +34,11 @@ Everything is implemented from the spec text, checked against NIST's official AC
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
+
+# optional: every case in NIST's full ACVP files (download them first)
+LATCH_ACVP_DIR=/path/to/ACVP-Server/gen-val/json-files cargo test -- --ignored full_acvp
 ```
+
+Test vector provenance is in [tests/vectors/README.md](tests/vectors/README.md).
 
 **Not audited.** This is a learning and portfolio implementation. Don't protect real devices with it.
