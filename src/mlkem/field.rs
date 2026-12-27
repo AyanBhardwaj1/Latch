@@ -6,6 +6,7 @@ const Q32: u32 = Q as u32;
 /// Barrett constant floor(2^24 / q).
 const BARRETT: u32 = (1 << 24) / Q32;
 
+// ct: secret
 /// Reduce x < 2^24 (any product of two reduced values, since q^2 < 2^24) to [0, q), branch-free.
 #[inline]
 pub fn reduce(x: u32) -> u16 {
@@ -15,6 +16,7 @@ pub fn reduce(x: u32) -> u16 {
     csub(r) as u16
 }
 
+// ct: secret
 /// Conditionally subtract q from r in [0, 2q) using a mask, not a branch.
 #[inline]
 fn csub(r: u32) -> u32 {
@@ -23,18 +25,21 @@ fn csub(r: u32) -> u32 {
     t.wrapping_add(Q32 & mask)
 }
 
+// ct: secret
 /// a + b mod q.
 #[inline]
 pub fn add(a: u16, b: u16) -> u16 {
     csub(a as u32 + b as u32) as u16
 }
 
+// ct: secret
 /// a - b mod q.
 #[inline]
 pub fn sub(a: u16, b: u16) -> u16 {
     csub(a as u32 + Q32 - b as u32) as u16
 }
 
+// ct: secret
 /// a * b mod q.
 #[inline]
 pub fn mul(a: u16, b: u16) -> u16 {

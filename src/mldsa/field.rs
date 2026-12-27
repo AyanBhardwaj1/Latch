@@ -8,24 +8,28 @@ pub const N: usize = 256;
 /// A polynomial (or its NTT image) with coefficients in [0, q).
 pub type Poly = [u32; N];
 
+// ct: secret
 /// a + b mod q, branch-free.
 #[inline]
 pub fn add(a: u32, b: u32) -> u32 {
     csub(a + b)
 }
 
+// ct: secret
 /// a − b mod q, branch-free.
 #[inline]
 pub fn sub(a: u32, b: u32) -> u32 {
     csub(a + Q - b)
 }
 
+// ct: secret
 /// a · b mod q.
 #[inline]
 pub fn mul(a: u32, b: u32) -> u32 {
     ((a as u64 * b as u64) % Q as u64) as u32
 }
 
+// ct: secret
 /// r − q if r ≥ q, for r < 2q, using a mask instead of a branch.
 #[inline]
 fn csub(r: u32) -> u32 {
@@ -33,12 +37,16 @@ fn csub(r: u32) -> u32 {
     t.wrapping_add(Q & 0u32.wrapping_sub(t >> 31))
 }
 
+// ct: secret
 /// Map a signed integer to [0, q).
 #[inline]
 pub fn from_i64(x: i64) -> u32 {
-    x.rem_euclid(Q as i64) as u32
+    // `%` by the constant q compiles to a multiply; the sign fix-up is a mask, not a branch.
+    let r = x % Q as i64; // in (−q, q)
+    (r + (Q as i64 & (r >> 63))) as u32
 }
 
+// ct: secret
 /// The representative of x in (−(q−1)/2, (q−1)/2], branch-free.
 #[inline]
 pub fn centered(x: u32) -> i32 {
@@ -47,10 +55,21 @@ pub fn centered(x: u32) -> i32 {
     x as i32 - (Q as i32 & mask)
 }
 
+// ct: secret
 /// |x mod± q|.
 #[inline]
 pub fn abs_centered(x: u32) -> u32 {
-    centered(x).unsigned_abs()
+    let c = centered(x);
+    let sign = c >> 31; // all ones if negative
+    ((c ^ sign) - sign) as u32
+}
+
+/// max(a, b) for a, b < 2^31, with a mask instead of a comparison branch.
+// ct: secret
+#[inline]
+fn ct_max(a: u32, b: u32) -> u32 {
+    let b_bigger = 0u32.wrapping_sub(a.wrapping_sub(b) >> 31); // all ones if a < b
+    a ^ ((a ^ b) & b_bigger)
 }
 
 /// a^e mod q, for building constant tables.
@@ -121,6 +140,7 @@ pub fn ntt_inv(w: &mut Poly) {
     }
 }
 
+// ct: secret
 /// Pointwise product of two NTT images (Algorithm 45, MultiplyNTT).
 pub fn pointwise(a: &Poly, b: &Poly) -> Poly {
     core::array::from_fn(|i| mul(a[i], b[i]))
@@ -136,10 +156,13 @@ pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
     core::array::from_fn(|i| sub(a[i], b[i]))
 }
 
+// ct: secret
 /// Infinity norm ‖w‖∞ of a vector of polynomials, using centered representatives.
 /// Computed over every coefficient with no early exit.
 pub fn inf_norm(v: &[Poly]) -> u32 {
-    v.iter().flatten().fold(0, |m, &c| m.max(abs_centered(c)))
+    v.iter()
+        .flatten()
+        .fold(0, |m, &c| ct_max(m, abs_centered(c)))
 }
 
 #[cfg(test)]
@@ -198,6 +221,50 @@ mod tests {
             ntt_inv(&mut h);
             assert_eq!(h, want);
         }
+    }
+
+    #[test]
+    fn branch_free_helpers_match_the_obvious_versions() {
+        for x in [
+            0i64,
+            1,
+            -1,
+            Q as i64 - 1,
+            -(Q as i64) + 1,
+            Q as i64,
+            -(Q as i64),
+            3 * Q as i64 + 5,
+            -7 * Q as i64 - 3,
+            1 << 40,
+            -(1 << 40),
+        ] {
+            assert_eq!(from_i64(x), x.rem_euclid(Q as i64) as u32, "from_i64({x})");
+        }
+        for x in (0..Q)
+            .step_by(4099)
+            .chain([0, 1, (Q - 1) / 2, Q.div_ceil(2), Q - 1])
+        {
+            assert_eq!(
+                abs_centered(x),
+                centered(x).unsigned_abs(),
+                "abs_centered({x})"
+            );
+        }
+        for (a, b) in [
+            (0, 0),
+            (0, 1),
+            (1, 0),
+            (5, 5),
+            (1 << 30, 3),
+            (3, (1 << 31) - 1),
+        ] {
+            assert_eq!(ct_max(a, b), a.max(b), "ct_max({a}, {b})");
+        }
+        let v = vec![
+            [0u32; N],
+            core::array::from_fn(|i| if i == 77 { Q - 12345 } else { i as u32 }),
+        ];
+        assert_eq!(inf_norm(&v), 12345);
     }
 
     #[test]

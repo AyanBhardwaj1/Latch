@@ -6,6 +6,6 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-mod ct;
+pub mod ct;
 pub mod mldsa;
 pub mod mlkem;

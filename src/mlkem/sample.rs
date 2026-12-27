@@ -41,6 +41,7 @@ pub fn prf(eta: u32, s: &[u8; 32], b: u8) -> Vec<u8> {
     out
 }
 
+// ct: secret
 /// Algorithm 8: SamplePolyCBD_eta. Centered binomial sample from 64·eta bytes. Branch-free.
 pub fn sample_poly_cbd(bytes: &[u8], eta: u32) -> Poly {
     assert!(eta == 2 || eta == 3, "ML-KEM uses eta in {{2, 3}}");
