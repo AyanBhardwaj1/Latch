@@ -6,7 +6,7 @@ Post-quantum signing for firmware updates, built from the NIST standards in Rust
 - **ML-DSA** (FIPS 204): digital signatures.
 - **`latch` firmware tool**: sign a firmware image and verify it before flashing, with ML-DSA keys.
 
-Everything is implemented from the spec text, checked against NIST's official ACVP test vectors, and tested for timing leaks. SHAKE and SHA-3 come from the audited [`sha3`](https://crates.io/crates/sha3) crate. Everything above it is written here.
+Everything is implemented from the spec text, checked against NIST's official ACVP test vectors, and tested for timing leaks (see [docs/constant-time.md](docs/constant-time.md)). SHAKE and SHA-3 come from the audited [`sha3`](https://crates.io/crates/sha3) crate. Everything above it is written here.
 
 ## Status
 
@@ -16,8 +16,8 @@ Everything is implemented from the spec text, checked against NIST's official AC
 | ML-KEM K-PKE + KEM (512/768/1024): keygen, encaps, decaps with implicit rejection, §7.2/§7.3 input checks | ✅ done: all 240 NIST ACVP cases pass (150 vendored, full set opt-in) |
 | ML-DSA (44/65/87): keygen, pure and internal signing (hedged + deterministic, external μ), verify | ✅ done: all 480 non-prehash NIST ACVP cases pass (96 vendored, full set opt-in) |
 | HashML-DSA (pre-hash signing) | not started |
-| Constant-time checks (dudect-style timing tests on decapsulation and signing) | next |
-| Firmware signing CLI with a signed manifest and rollback protection | planned |
+| Constant-time checks: static lint of 33 secret-path functions, dudect timing tests (CI, release), assembly review | ✅ done: found and fixed a compiler-introduced branch in ML-DSA MakeHint ([docs/constant-time.md](docs/constant-time.md)) |
+| Firmware signing CLI with a signed manifest and rollback protection | next |
 
 ## Use
 

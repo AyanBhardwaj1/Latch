@@ -4,6 +4,7 @@ use super::field::{N, Poly, Q};
 use super::params::{Params, bitlen};
 use super::rounding::D;
 
+// ct: secret
 /// Pack values (each < 2^bits) little-endian, bit by bit, as SimpleBitPack does.
 fn pack(values: &[u32], bits: u32, out: &mut Vec<u8>) {
     let mut acc: u64 = 0;
@@ -12,6 +13,7 @@ fn pack(values: &[u32], bits: u32, out: &mut Vec<u8>) {
         acc |= (v as u64) << n;
         n += bits;
         while n >= 8 {
+            // public: depends only on the bit width
             out.push(acc as u8);
             acc >>= 8;
             n -= 8;
@@ -20,6 +22,7 @@ fn pack(values: &[u32], bits: u32, out: &mut Vec<u8>) {
     debug_assert_eq!(n, 0, "256 coefficients always fill whole bytes");
 }
 
+// ct: secret
 fn unpack(bytes: &[u8], bits: u32) -> Poly {
     debug_assert_eq!(bytes.len(), 32 * bits as usize);
     let mut f = [0u32; N];
@@ -28,6 +31,7 @@ fn unpack(bytes: &[u8], bits: u32) -> Poly {
     let mut it = bytes.iter();
     for c in f.iter_mut() {
         while n < bits {
+            // public: depends only on the bit width
             acc |= (*it.next().expect("length checked") as u64) << n;
             n += 8;
         }
@@ -43,6 +47,7 @@ pub fn simple_bit_pack(w: &Poly, b: u32, out: &mut Vec<u8>) {
     pack(w, bitlen(b), out);
 }
 
+// ct: secret
 /// Algorithm 17: BitPack(w, a, b), coefficients in [−a, b] (stored mod q).
 pub fn bit_pack(w: &Poly, a: u32, b: u32, out: &mut Vec<u8>) {
     let shifted = w.map(|c| super::field::sub(b, c));
@@ -54,6 +59,7 @@ pub fn simple_bit_unpack(v: &[u8], b: u32) -> Poly {
     unpack(v, bitlen(b))
 }
 
+// ct: secret
 /// Algorithm 19: BitUnpack. Result coefficients are b − (packed value), mod q.
 pub fn bit_unpack(v: &[u8], a: u32, b: u32) -> Poly {
     unpack(v, bitlen(a + b)).map(|u| super::field::from_i64(b as i64 - u as i64))

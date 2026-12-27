@@ -1,12 +1,15 @@
 //! Constant-time helpers. No branches or early exits on the data they compare.
+//! Public so the timing tests can measure them directly; most callers won't need them.
 
 use core::hint::black_box;
 
+// ct: secret
 /// 0xff if a == b (same length), else 0x00. Runs over the whole input whatever it holds.
 /// Lengths are public, so a length mismatch may return early.
 pub fn eq_mask(a: &[u8], b: &[u8]) -> u8 {
     if a.len() != b.len() {
-        return 0;
+        // public: lengths are public
+        return 0; // public: lengths are public
     }
     let mut diff = 0u8;
     for (x, y) in a.iter().zip(b) {
@@ -17,6 +20,7 @@ pub fn eq_mask(a: &[u8], b: &[u8]) -> u8 {
     (((diff.wrapping_sub(1)) >> 8) & 0xff) as u8
 }
 
+// ct: secret
 /// Copy `b` into `out` where mask = 0xff, keep `out` where mask = 0x00.
 pub fn select_into(out: &mut [u8], b: &[u8], mask: u8) {
     debug_assert_eq!(out.len(), b.len());

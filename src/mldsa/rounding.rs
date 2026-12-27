@@ -5,6 +5,7 @@ use super::field::Q;
 /// D = 13 dropped bits of t (FIPS 204 Table 1).
 pub const D: u32 = 13;
 
+// ct: secret
 /// r mod± α for even α and r in [0, α): the representative in (−α/2, α/2].
 #[inline]
 fn center_mod(r: u32, alpha: u32) -> i32 {
@@ -12,12 +13,14 @@ fn center_mod(r: u32, alpha: u32) -> i32 {
     r as i32 - (alpha as i32 & mask)
 }
 
+// ct: secret
 /// Algorithm 35: Power2Round. Returns (r1, r0) with r = r1·2^d + r0, r0 in (−2^12, 2^12].
 pub fn power2round(r: u32) -> (u32, i32) {
     let r0 = center_mod(r & ((1 << D) - 1), 1 << D);
     (((r as i32 - r0) >> D) as u32, r0)
 }
 
+// ct: secret
 /// Algorithm 36: Decompose with a compile-time γ2, so `/` and `%` divide by a constant.
 #[inline]
 fn decompose_g<const G2: u32>(r: u32) -> (u32, i32) {
@@ -25,7 +28,9 @@ fn decompose_g<const G2: u32>(r: u32) -> (u32, i32) {
     let mut r0 = center_mod(r % alpha, alpha);
     let diff = (r as i32 - r0) as u32;
     // If r+ − r0 = q − 1 then r1 = 0 and r0 −= 1. Done with a mask, not a branch.
-    let is_edge = ((diff ^ (Q - 1)).wrapping_sub(1) >> 31) as i32; // 1 iff diff == q − 1
+    // black_box keeps the optimiser from turning this mask back into a branch: without it,
+    // rustc emitted a `js` on the edge case inside make_hint, which ct_timing.rs caught.
+    let is_edge = core::hint::black_box(((diff ^ (Q - 1)).wrapping_sub(1) >> 31) as i32); // 1 iff diff == q − 1
     r0 -= is_edge;
     let r1 = (diff / alpha) & (is_edge as u32).wrapping_sub(1);
     (r1, r0)
@@ -36,25 +41,30 @@ pub const GAMMA2_88: u32 = (Q - 1) / 88;
 /// γ2 for ML-DSA-65 and ML-DSA-87.
 pub const GAMMA2_32: u32 = (Q - 1) / 32;
 
+// ct: secret
 /// Algorithm 36: Decompose(r) = (r1, r0). γ2 is public, so the dispatch branch is fine.
 pub fn decompose(r: u32, gamma2: u32) -> (u32, i32) {
     match gamma2 {
+        // public: gamma2 is a parameter-set constant
         GAMMA2_88 => decompose_g::<GAMMA2_88>(r),
         GAMMA2_32 => decompose_g::<GAMMA2_32>(r),
         _ => panic!("unsupported gamma2 {gamma2}"),
     }
 }
 
+// ct: secret
 /// Algorithm 37: HighBits.
 pub fn high_bits(r: u32, gamma2: u32) -> u32 {
     decompose(r, gamma2).0
 }
 
+// ct: secret
 /// Algorithm 38: LowBits, as an element of Z_q.
 pub fn low_bits(r: u32, gamma2: u32) -> u32 {
     super::field::from_i64(decompose(r, gamma2).1 as i64)
 }
 
+// ct: secret
 /// Algorithm 39: MakeHint(z, r) = [HighBits(r) ≠ HighBits(r + z)], as 0 or 1.
 pub fn make_hint(z: u32, r: u32, gamma2: u32) -> u32 {
     let a = high_bits(r, gamma2);

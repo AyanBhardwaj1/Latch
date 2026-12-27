@@ -2,6 +2,7 @@
 
 use super::{N, Poly, Q};
 
+// ct: secret
 /// Compress_d(x) = round((2^d / q) · x) mod 2^d, for 1 ≤ d < 12. Division by the constant q only.
 pub fn compress(x: u16, d: u32) -> u16 {
     debug_assert!((1..12).contains(&d));
@@ -9,12 +10,14 @@ pub fn compress(x: u16, d: u32) -> u16 {
     ((num / (2 * Q as u32)) & ((1 << d) - 1)) as u16
 }
 
+// ct: secret
 /// Decompress_d(y) = round((q / 2^d) · y).
 pub fn decompress(y: u16, d: u32) -> u16 {
     debug_assert!((1..12).contains(&d));
     ((y as u32 * Q as u32 + (1 << (d - 1))) >> d) as u16
 }
 
+// ct: secret
 /// Algorithm 5: ByteEncode_d. Packs 256 d-bit integers little-endian into 32·d bytes.
 pub fn byte_encode(f: &Poly, d: u32) -> Vec<u8> {
     debug_assert!((1..=12).contains(&d));
@@ -29,6 +32,7 @@ pub fn byte_encode(f: &Poly, d: u32) -> Vec<u8> {
     out
 }
 
+// ct: secret
 /// Algorithm 6: ByteDecode_d. For d = 12 values are reduced mod q, as the spec requires.
 pub fn byte_decode(bytes: &[u8], d: u32) -> Poly {
     assert_eq!(
@@ -45,11 +49,8 @@ pub fn byte_decode(bytes: &[u8], d: u32) -> Poly {
             v |= (((bytes[bit / 8] >> (bit % 8)) & 1) as u16) << k;
             bit += 1;
         }
-        *c = if d == 12 {
-            super::field::reduce(v as u32)
-        } else {
-            v
-        };
+        // For d < 12, v < 2^11 < q and reduce is the identity, so no branch on d is needed.
+        *c = super::field::reduce(v as u32);
     }
     f
 }
