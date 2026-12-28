@@ -17,7 +17,7 @@ Everything is implemented from the spec text, checked against NIST's official AC
 | ML-DSA (44/65/87): keygen, pure and internal signing (hedged + deterministic, external μ), verify | ✅ done: all 480 non-prehash NIST ACVP cases pass (96 vendored, full set opt-in) |
 | HashML-DSA (pre-hash signing) | not started |
 | Constant-time checks: static lint of 33 secret-path functions, dudect timing tests (CI, release), assembly review | ✅ done: found and fixed a compiler-introduced branch in ML-DSA MakeHint ([docs/constant-time.md](docs/constant-time.md)) |
-| Firmware signing CLI with a signed manifest and rollback protection | next |
+| Firmware signing CLI with a signed manifest and rollback protection | ✅ done: `latch keygen/sign/verify/inspect` ([docs/firmware.md](docs/firmware.md)) |
 
 ## Use
 
@@ -36,6 +36,16 @@ let (vk, sk) = keygen(ML_DSA_65)?;
 let sig = sk.sign(b"firmware image bytes", b"latch-fw")?;   // context string ≤ 255 bytes
 assert!(vk.verify(b"firmware image bytes", b"latch-fw", &sig));
 ```
+
+Firmware signing, from the command line (`cargo install --path .` or `cargo run --release --`):
+
+```bash
+latch keygen --out release
+latch sign   --key release.key --pub release.pub --image fw.bin --version 7 --target board-rev-c
+latch verify --pub release.pub --image fw.bin --manifest fw.bin.latch --target board-rev-c --installed 6
+```
+
+`verify` rejects tampered images or manifests, other keys, other targets and any version that isn't newer than the installed one. See [docs/firmware.md](docs/firmware.md) for the manifest format and threat model.
 
 ## Build and test
 
