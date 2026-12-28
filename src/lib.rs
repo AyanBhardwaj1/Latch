@@ -7,5 +7,6 @@
 #![deny(missing_docs)]
 
 pub mod ct;
+pub mod firmware;
 pub mod mldsa;
 pub mod mlkem;
